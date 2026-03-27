@@ -27,6 +27,7 @@ import { IWorkspaceContextService } from '../../../../../platform/workspace/comm
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { ILifecycleService, WillShutdownJoinerOrder } from '../../../../services/lifecycle/common/lifecycle.js';
 import { ISandboxDependencyStatus, ISandboxHelperService } from '../../../../../platform/sandbox/common/sandboxHelperService.js';
+import { SANDBOX_HELPER_CHANNEL_NAME, SandboxHelperChannelClient } from '../../../../../platform/sandbox/common/sandboxHelperIpc.js';
 import { TerminalCapability } from '../../../../../platform/terminal/common/capabilities/capabilities.js';
 import { MarkdownString } from '../../../../../base/common/htmlContent.js';
 import { ChatElicitationRequestPart } from '../../../chat/common/model/chatProgressTypes/chatElicitationRequestPart.js';
@@ -278,10 +279,12 @@ export class TerminalSandboxService extends Disposable implements ITerminalSandb
 			return false;
 		}
 
-		const sandboxDependencyStatus = !forceRefresh && this._sandboxDependencyStatus?.bubblewrapInstalled && this._sandboxDependencyStatus.socatInstalled
-			? this._sandboxDependencyStatus
-			: await this._sandboxHelperService.checkSandboxDependencies();
+		const sandboxDependencyStatus = await this._resolveSandboxDependencyStatus(forceRefresh);
 		this._sandboxDependencyStatus = sandboxDependencyStatus;
+
+		if (!sandboxDependencyStatus) {
+			return true;
+		}
 
 		const { bubblewrapInstalled, socatInstalled } = sandboxDependencyStatus;
 
@@ -302,7 +305,11 @@ export class TerminalSandboxService extends Disposable implements ITerminalSandb
 		}
 
 		if (!this._sandboxDependencyStatus || !this._sandboxDependencyStatus.bubblewrapInstalled || !this._sandboxDependencyStatus.socatInstalled) {
-			this._sandboxDependencyStatus = await this._sandboxHelperService.checkSandboxDependencies();
+			this._sandboxDependencyStatus = await this._resolveSandboxDependencyStatus();
+		}
+
+		if (!this._sandboxDependencyStatus) {
+			return [];
 		}
 
 		const missing: string[] = [];
@@ -313,6 +320,22 @@ export class TerminalSandboxService extends Disposable implements ITerminalSandb
 			missing.push('socat');
 		}
 		return missing;
+	}
+
+	private async _resolveSandboxDependencyStatus(forceRefresh = false): Promise<ISandboxDependencyStatus | undefined> {
+		if (!forceRefresh && this._sandboxDependencyStatus?.bubblewrapInstalled && this._sandboxDependencyStatus.socatInstalled) {
+			return this._sandboxDependencyStatus;
+		}
+
+		const connection = this._remoteAgentService.getConnection();
+		if (connection) {
+			return connection.withChannel(SANDBOX_HELPER_CHANNEL_NAME, channel => {
+				const sandboxHelper = new SandboxHelperChannelClient(channel);
+				return sandboxHelper.checkSandboxDependencies();
+			});
+		}
+
+		return this._sandboxHelperService.checkSandboxDependencies();
 	}
 
 	public async installMissingSandboxDependencies(missingDependencies: string[], sessionResource: URI | undefined, token: CancellationToken, options: ISandboxDependencyInstallOptions): Promise<ISandboxDependencyInstallResult> {

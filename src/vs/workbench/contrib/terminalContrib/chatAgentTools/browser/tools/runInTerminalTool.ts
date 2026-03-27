@@ -884,7 +884,15 @@ export class RunInTerminalTool extends Disposable implements IToolImpl {
 				// Install dependencies, focus terminal for sudo password, wait for completion
 				const sessionResource = invocation.context.sessionResource;
 				const { exitCode } = await this._terminalSandboxService.installMissingSandboxDependencies(toolSpecificData.missingSandboxDependencies, sessionResource, token, {
-					createTerminal: async () => this._terminalService.createTerminal({}),
+					createTerminal: async () => {
+						const remoteEnv = !toolSpecificData.cwd && this._remoteAgentService.getConnection()
+							? await this._remoteAgentService.getEnvironment()
+							: null;
+						const cwd: URI | undefined = toolSpecificData.cwd
+							? URI.revive(toolSpecificData.cwd)
+							: remoteEnv?.userHome ? URI.revive(remoteEnv.userHome) : undefined;
+						return this._terminalService.createTerminal(cwd ? { cwd } : {});
+					},
 					focusTerminal: async (terminal) => {
 						this._terminalService.setActiveInstance(terminal as ITerminalInstance);
 						await this._terminalService.revealTerminal(terminal as ITerminalInstance, true);

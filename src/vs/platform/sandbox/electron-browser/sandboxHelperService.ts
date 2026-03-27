@@ -5,5 +5,6 @@
 
 import { registerMainProcessRemoteService } from '../../ipc/electron-browser/services.js';
 import { ISandboxHelperService } from '../common/sandboxHelperService.js';
+import { SANDBOX_HELPER_CHANNEL_NAME } from '../common/sandboxHelperIpc.js';
 
-registerMainProcessRemoteService(ISandboxHelperService, 'sandboxHelper');
+registerMainProcessRemoteService(ISandboxHelperService, SANDBOX_HELPER_CHANNEL_NAME);

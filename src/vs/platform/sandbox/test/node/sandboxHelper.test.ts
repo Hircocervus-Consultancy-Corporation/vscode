@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { strictEqual } from 'assert';
+import { ok, strictEqual } from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
 import { SandboxHelperService } from '../../node/sandboxHelper.js';
 
@@ -13,6 +13,7 @@ suite('SandboxHelper', () => {
 	test('reports when both dependencies are installed', async () => {
 		const status = await SandboxHelperService.checkSandboxDependenciesWith(async command => command === 'bwrap' || command === 'socat' ? `/usr/bin/${command}` : undefined);
 
+		ok(status);
 		strictEqual(status.bubblewrapInstalled, true);
 		strictEqual(status.socatInstalled, true);
 	});
@@ -20,6 +21,7 @@ suite('SandboxHelper', () => {
 	test('reports missing dependencies independently', async () => {
 		const status = await SandboxHelperService.checkSandboxDependenciesWith(async command => command === 'socat' ? '/usr/bin/socat' : undefined);
 
+		ok(status);
 		strictEqual(status.bubblewrapInstalled, false);
 		strictEqual(status.socatInstalled, true);
 	});
@@ -32,7 +34,6 @@ suite('SandboxHelper', () => {
 		}, false);
 
 		strictEqual(callCount, 0);
-		strictEqual(status.bubblewrapInstalled, true);
-		strictEqual(status.socatInstalled, true);
+		strictEqual(status, undefined);
 	});
 });
